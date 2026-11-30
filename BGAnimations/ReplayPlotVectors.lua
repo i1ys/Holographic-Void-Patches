@@ -5,5 +5,6 @@ return function(score)
 		nrv = replay:GetNoteRowVector(), dvt = replay:GetOffsetVector(),
 		ctt = replay:GetTrackVector(), ntt = replay:GetTapNoteTypeVector(),
 		misses = replay.GetMissDataVector and replay:GetMissDataVector() or nil,
+		mines = replay.GetMineHitVector and replay:GetMineHitVector() or nil,
 	}
 end

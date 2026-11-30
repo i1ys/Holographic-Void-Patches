@@ -90,7 +90,7 @@ local judges = {"TapNoteScore_W1", "TapNoteScore_W2", "TapNoteScore_W3", "TapNot
 
 -- Rescoring/offset plot state
 local nrv, dvt, ctt, ntt, totalTaps
-local plotMisses
+local plotMisses, plotMines
 local offsetStats
 local rescore = {}
 local usingCustomWindows = false
@@ -328,7 +328,7 @@ end
 local function updateVectors()
 	tightCounts, tightCountsJudge = nil, nil
 	rescore.data = nil
-	plotMisses = nil
+	plotMisses, plotMines = nil, nil
 	if scoringVoided then
 		nrv, dvt, ctt, ntt, totalTaps = {}, {}, {}, {}, 0
 		offsetStats = {}
@@ -337,7 +337,8 @@ local function updateVectors()
 	local vectors = getReplayPlotVectors(curScore)
 
 	if vectors then
-		nrv, dvt, ctt, ntt, plotMisses = vectors.nrv, vectors.dvt, vectors.ctt, vectors.ntt, vectors.misses
+		nrv, dvt, ctt, ntt = vectors.nrv, vectors.dvt, vectors.ctt, vectors.ntt
+		plotMisses, plotMines = vectors.misses, vectors.mines
 		totalTaps = 0
 		if ntt then
 			for _, typ in ipairs(ntt) do
@@ -354,6 +355,12 @@ local function updateVectors()
 	if HV.ManiaState and HV.ManiaState.enabled and curScore and curScore.GetReplay then
 		local orderedOffsets, _, orderedTaps = HV.GetOrderedReplayTapOffsets(curScore, true)
 		if orderedTaps then
+			for i, kind in ipairs(ntt or {}) do
+				if kind == "TapNoteType_Mine" then
+					plotMines = plotMines or {}
+					plotMines[#plotMines + 1] = {row = nrv[i], track = ctt and ctt[i]}
+				end
+			end
 			dvt, nrv, ctt, ntt = {}, {}, {}, {}
 			plotMisses = nil
 			for i, tap in ipairs(orderedTaps) do
@@ -2094,6 +2101,7 @@ t[#t + 1] = Def.ActorFrame {
 						ctt = ctt,
 						ntt = ntt,
 						misses = plotMisses,
+						mines = plotMines,
 						rate = curScore and curScore:GetMusicRate() or getCurRateValue(),
 						customWindows = usingCustomWindows,
 						mania = isManiaModeEnabled(),

@@ -21,7 +21,8 @@ local function loadPlotData(score)
 	local data = getReplayPlotVectors(score)
 	local hasHits = data and data.nrv and #data.nrv > 0 and data.dvt and #data.dvt > 0
 	local hasMisses = data and data.misses and #data.misses > 0
-	if not hasHits and not hasMisses then return nil, "Replay has no timing data" end
+	local hasMines = data and data.mines and #data.mines > 0
+	if not (hasHits or hasMisses or hasMines) then return nil, "Replay has no timing data" end
 
 	data.width, data.height = plotWidth, plotHeight
 	data.steps, data.song = steps, song

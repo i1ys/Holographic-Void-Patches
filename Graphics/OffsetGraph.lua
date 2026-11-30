@@ -143,7 +143,7 @@ end
 
 local judgmentKeys = {"W1", "W2", "W3", "W4", "W5", "Miss"}
 
-local plotEvents, prefixes = {}, {}
+local plotEvents, plotMineHits, prefixes = {}, {}, {}
 local middleColumn = 1.5
 local oddColumns = false
 local handStats = {}
@@ -180,7 +180,7 @@ local function rangeStats(first, last)
 end
 
 local function buildPlot(params)
-	plotEvents, prefixes, handStats = {}, {}, {}
+	plotEvents, plotMineHits, prefixes, handStats = {}, {}, {}, {}
 	comboBreaks = {total = 0, L = 0, M = 0, R = 0}
 	if not params.steps then return end
 	local timing = params.steps:GetTimingData()
@@ -188,6 +188,8 @@ local function buildPlot(params)
 	local tracks, types, misses = params.ctt or {}, params.ntt or {}, params.misses or {}
 	local windows = getJudgeWindows()
 	local recordedMisses, inputMisses = {}, {}
+	local mineTracksByRow = {}
+	local lastMineSecond = 0
 	local useWife = not usingCustomWindows and not setMania
 
 	local function add(row, track, offset, isMiss)
@@ -216,9 +218,29 @@ local function buildPlot(params)
 		source[row] = entry
 	end
 
+	local function addMine(row, track)
+		if not finite(row) or row < 0 then return end
+		if not finite(track) or track < 0 then track = nil end
+		local seenTracks = mineTracksByRow[row] or {}
+		local key = track or -1
+		if seenTracks[key] then return end
+		local time = timing:GetElapsedTimeFromNoteRow(row)
+		if not finite(time) then return end
+		seenTracks[key], mineTracksByRow[row] = true, seenTracks
+		time = math.max(0, time)
+		plotMineHits[#plotMineHits + 1] = {time = time, track = track}
+		lastMineSecond = math.max(lastMineSecond, time)
+	end
+
+	for _, mine in ipairs(params.mines or {}) do
+		addMine(mine.row, mine.track)
+	end
+
 	for i, row in ipairs(rows) do
 		local offset, kind = offsets[i], types[i]
-		if finite(row) and finite(offset) and (#types == 0 or isTapType(kind)) then
+		if kind == "TapNoteType_Mine" then
+			addMine(row, tracks[i])
+		elseif finite(row) and finite(offset) and (#types == 0 or isTapType(kind)) then
 			if math.abs(offset) >= 1000 then
 				recordMiss(recordedMisses, row, tracks[i])
 			elseif math.abs(offset) <= 180.001 then
@@ -284,6 +306,7 @@ local function buildPlot(params)
 		end
 		prefixes[i], tally = nextTally, nextTally
 	end
+	return lastMineSecond
 end
 
 local function countThrough(time, inclusive)
@@ -406,6 +429,16 @@ end
 
 local function currentHand()
 	return (oddColumns and oddHands or evenHands)[handIndex]
+end
+
+local function canHighlightHands()
+	return not setChordCohesion and (next(handStats) ~= nil or #plotMineHits > 0)
+end
+
+local function alphaForTrack(track, highlightedHand)
+	if highlightedHand == "All" or track == nil or setChordCohesion then return 1 end
+	local side = track < middleColumn and "L" or (track == middleColumn and "M" or "R")
+	return highlightedHand == side and 1 or 0.1
 end
 
 local function metricValue(metric, stats, grade, clear)
@@ -590,7 +623,7 @@ local t = Def.ActorFrame{
 	end,
 	OffsetPlotModificationMessageCommand = function(self, params)
 		if params.Name == "ToggleHands" then
-			if next(handStats) == nil or setChordCohesion then return end
+			if not canHighlightHands() then return end
 			local hands = oddColumns and oddHands or evenHands
 			local direction = params.Direction == -1 and -1 or 1
 			handIndex = (handIndex - 1 + direction) % #hands + 1
@@ -643,9 +676,9 @@ t[#t+1] = Def.Quad{
 		local columns = params.columns or 4
 		if oddColumns ~= (columns % 2 ~= 0) then handIndex = 1 end
 		oddColumns, middleColumn = columns % 2 ~= 0, (columns - 1) / 2
-		buildPlot(params)
+		local lastMineSecond = buildPlot(params)
 		finalSecond = math.max(0.001, params.lastSecond or (params.song and params.song:GetLastSecond()) or 0,
-			plotEvents[#plotEvents] and plotEvents[#plotEvents].time or 0)
+			plotEvents[#plotEvents] and plotEvents[#plotEvents].time or 0, lastMineSecond or 0)
 		self:zoomto(params.width, params.height)
 	end,
 	HighlightCommand = function(self)
@@ -994,7 +1027,7 @@ t[#t+1] = LoadFont("Common Normal") .. {
 	UpdateCommand = function(self, params)
 		params = checkParams(params)
 		self:xy(params.width / 2, -48)
-		if not next(handStats) or setChordCohesion then
+		if not canHighlightHands() then
 			self:settext("")
 		elseif currentHand() ~= "All" then
 			local side = currentHand()
@@ -1097,12 +1130,7 @@ t[#t+1] = Def.ActorMultiVertex{
 			end
 			sourceColor = sourceColor or accentColor
 			local x = xForTime(event.time)
-			local alpha = 1
-			local track = event.track
-			if highlightedHand ~= "All" and track and not setChordCohesion then
-				local side = track < middleColumn and "L" or (track == middleColumn and "M" or "R")
-				if highlightedHand ~= side then alpha = 0.1 end
-			end
+			local alpha = alphaForTrack(event.track, highlightedHand)
 			local color = {sourceColor[1], sourceColor[2], sourceColor[3], alpha}
 			if event.miss then
 				color[4] = math.min(alpha, 0.3)
@@ -1195,6 +1223,36 @@ t[#t+1] = Def.ActorMultiVertex{
 		else
 			caption:settext("Scale: relative rank")
 		end
+	end,
+	JudgeDisplayChangedMessageCommand = function(self) self:queuecommand("Update") end
+}
+
+local mineColor = color("#C87781")
+t[#t+1] = Def.ActorMultiVertex{
+	Name = "MineHits",
+	UpdateCommand = function(self, params)
+		params = checkParams(params)
+		local verts = {}
+		local size = math.min(1.75, params.width / 2, params.height / 2)
+		if size > 0 then
+			local stroke = size / 4
+			local y = params.height - size
+			local highlightedHand = currentHand()
+			for _, mine in ipairs(plotMineHits) do
+				local x = clampValue(xForTime(mine.time), size, params.width - size)
+				local alpha = 0.65 * alphaForTrack(mine.track, highlightedHand)
+				local tint = {mineColor[1], mineColor[2], mineColor[3], alpha}
+				for slope = -1, 1, 2 do
+					local dy = slope * (size - stroke)
+					verts[#verts + 1] = {{x - size, y - dy + stroke, 0}, tint}
+					verts[#verts + 1] = {{x + size, y + dy + stroke, 0}, tint}
+					verts[#verts + 1] = {{x + size, y + dy - stroke, 0}, tint}
+					verts[#verts + 1] = {{x - size, y - dy - stroke, 0}, tint}
+				end
+			end
+		end
+		self:SetVertices(verts)
+		self:SetDrawState{Mode = "DrawMode_Quads", First = 1, Num = #verts}
 	end,
 	JudgeDisplayChangedMessageCommand = function(self) self:queuecommand("Update") end
 }
