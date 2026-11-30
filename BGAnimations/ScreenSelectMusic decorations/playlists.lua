@@ -1,5 +1,7 @@
 --- Holographic Void: Playlists Tab
 
+local focus = ...
+
 local accentColor = HVColor.Accent
 local dimText = color("0.45,0.45,0.45,1")
 local subText = color("0.65,0.65,0.65,1")
@@ -14,7 +16,6 @@ local chartsPerPage = 8
 local playlistsPerPage = 8
 local rowStartY = -overlayH/2 + 85
 local playlistsActor = nil
-local whee = nil
 
 -- State
 local allplaylists = {}
@@ -118,23 +119,9 @@ local function getChartPB(entry)
 	return ""
 end
 
--- Shared input function reference to allow removal/cleanup
-local function SharedInputHandler(event)
+local function handleInput(event, screen)
 	if not playlistsActor or not playlistsActor:GetVisible() then return false end
-	if not event or not event.DeviceInput then return false end
-
-	-- Screen state awareness: Only handle input if we are the top screen
-	-- This prevents blocking overlays like ScreenTextEntry (naming/login)
-	-- Safe extraction matching goals.lua
-	local btn = event.DeviceInput.button or ""
-	if type(btn) ~= "string" then btn = tostring(btn) end
-	local evType = event.type
-
-	-- Sink releases immediately
-	if evType == "InputEventType_Release" then return true end
-
-	-- Only respond to first presses for clicks!
-	if evType ~= "InputEventType_FirstPress" then return true end
+	local btn = event.DeviceInput.button
 
 	if btn == "DeviceButton_left mouse button" then
 		local mx, my = INPUTFILTER:GetMouseX(), INPUTFILTER:GetMouseY()
@@ -153,7 +140,7 @@ local function SharedInputHandler(event)
 
 		-- Close on outside click
 		if not IsMouseOverCentered(SCREEN_CENTER_X, SCREEN_CENTER_Y, overlayW, overlayH) then
-			MESSAGEMAN:Broadcast("SelectMusicTabChanged", {Tab = ""})
+			focus.closeTab(event)
 			return true
 		end
 
@@ -186,7 +173,7 @@ local function SharedInputHandler(event)
 			-- Play as Course button
 			if IsMouseOverCentered(SCREEN_CENTER_X + overlayW/2 - 130, SCREEN_CENTER_Y - overlayH/2 + 18, 90, 18) then
 				if pl and #chartlist > 0 then
-					SCREENMAN:GetTopScreen():StartPlaylistAsCourse(pl:GetName())
+					screen:StartPlaylistAsCourse(pl:GetName())
 				end
 				return true
 			end
@@ -246,11 +233,10 @@ local function SharedInputHandler(event)
 							local ck = entry.key
 							if ck then
 								local song = SONGMAN:GetSongByChartKey(ck)
-								if song and whee then
-									whee:SelectSong(song)
-								end
+								local wheel = screen:GetMusicWheel()
+								if song and wheel then wheel:SelectSong(song) end
 							end
-							MESSAGEMAN:Broadcast("SelectMusicTabChanged", {Tab = ""})
+							focus.closeTab(event)
 							return true
 						end
 					end
@@ -300,18 +286,6 @@ local function SharedInputHandler(event)
 		return true -- Sink all other clicks inside the overlay
 	end
 
-	if event.button == "Back" or btn == "DeviceButton_escape" then
-		if singleplaylistactive then
-			singleplaylistactive = false
-
-			playlistsActor:playcommand("RefreshUI")
-		else
-			MESSAGEMAN:Broadcast("SelectMusicTabChanged", {Tab = ""})
-		end
-		return true
-	end
-
-	-- Sink all input when overlay is visible
 	return true
 end
 
@@ -320,10 +294,6 @@ local t = Def.ActorFrame {
 	InitCommand = function(self)
 		playlistsActor = self
 		self:xy(SCREEN_CENTER_X, SCREEN_CENTER_Y):visible(false)
-	end,
-	BeginCommand = function(self)
-		local screen = SCREENMAN:GetTopScreen()
-		if screen and screen.GetMusicWheel then whee = screen:GetMusicWheel() end
 	end,
 	SelectMusicTabChangedMessageCommand = function(self, params)
 		if params.Tab == "PLAYLISTS" then
@@ -686,20 +656,4 @@ for i = 1, math.max(chartsPerPage, playlistsPerPage) do
 	}
 end
 
--- Input handler
-t[#t + 1] = Def.ActorFrame {
-	BeginCommand = function(self)
-		local screen = SCREENMAN:GetTopScreen()
-		if not screen then return end
-		-- Always cleanup any existing callback from a previous load
-		if HV.PlaylistsInputCallback then
-			pcall(function() screen:RemoveInputCallback(HV.PlaylistsInputCallback) end)
-		end
-		-- Only the primary instance (1) or the latest reloaded one should handle input.
-		-- We assign a fresh function here to ensure it uses the latest local state.
-		HV.PlaylistsInputCallback = function(event) return SharedInputHandler(event) end
-		screen:AddInputCallback(HV.PlaylistsInputCallback)
-	end,
-}
-
-return t
+return t, handleInput

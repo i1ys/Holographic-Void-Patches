@@ -2,6 +2,8 @@
 -- Shows local score history and online leaderboard for the current chart
 -- Online: DLMAN:GetChartLeaderBoard(ck) / RequestChartLeaderBoardFromOnline(ck, cb)
 
+local focus = ...
+
 local accentColor = HVColor.Accent
 local dimText = color("0.45,0.45,0.45,1")
 local subText = color("0.65,0.65,0.65,1")
@@ -16,7 +18,6 @@ local pageSize = 8
 local rowsStartY = -overlayH/2 + 82
 local currentPage = 1
 local scoresActor = nil
-local whee = nil
 
 -- View modes
 local VIEW_LOCAL = 1
@@ -264,10 +265,6 @@ local t = Def.ActorFrame {
 	end,
 	OffCommand = function(self)
 		if scoresActor == self then scoresActor = nil end
-	end,
-	BeginCommand = function(self)
-		local screen = SCREENMAN:GetTopScreen()
-		if screen and screen.GetMusicWheel then whee = screen:GetMusicWheel() end
 	end,
 	SelectMusicTabChangedMessageCommand = function(self, params)
 		replayRequestToken = replayRequestToken + 1
@@ -674,196 +671,171 @@ t.RefreshScoreRowsCommand = function(self)
 	end
 end
 
--- Input handler
-t[#t + 1] = Def.ActorFrame {
-	BeginCommand = function(self)
-		local screen = SCREENMAN:GetTopScreen()
-		if not screen then return end
-		screen:AddInputCallback(function(event)
-			if not scoresActor or not scoresActor:GetVisible() then return false end
-			if not event or not event.DeviceInput then return false end
-			
-			local btn = event.DeviceInput.button
-			local isPress = event.type == "InputEventType_FirstPress"
+local function handleInput(event, screen)
+	if not scoresActor or not scoresActor:GetVisible() then return false end
 
-			-- Right-clicking the online filter toggles invalid-score visibility.
-			-- Right-clicking a local row toggles that score's validation state.
-			if isPress and btn == "DeviceButton_right mouse button" then
-				if currentView == VIEW_ONLINE and IsMouseOverCentered(SCREEN_CENTER_X - overlayW/2 + 75, SCREEN_CENTER_Y - overlayH/2 + 40, 100, 18) then
-					showInvalidScores = not showInvalidScores
-					currentPage = 1
-					scoresActor:playcommand("RefreshScores")
-					return true
-				end
+	local btn = event.DeviceInput.button
+	local isPress = event.type == "InputEventType_FirstPress"
 
-				if currentView == VIEW_LOCAL then
-					for ri = 1, pageSize do
-						local ry = SCREEN_CENTER_Y + rowsStartY + (ri - 1) * rowH + rowH / 2
-						if IsMouseOverCentered(SCREEN_CENTER_X, ry, overlayW - 50, rowH) then
-							local entry = displayedScores[(currentPage - 1) * pageSize + ri]
-							local score = entry and entry.score
-							if score and type(score) ~= "table" and type(score.ToggleEtternaValidation) == "function" then
-								score:ToggleEtternaValidation()
-								HV.WheelData.Reset()
-								MESSAGEMAN:Broadcast("HV_WheelScoresChanged")
-								ms.ok(score:GetEtternaValid() and "Score validated" or "Score invalidated")
-								scoresActor:playcommand("RefreshScores")
-								return true
-							end
-						end
+	-- Right-clicking the online filter toggles invalid-score visibility.
+	-- Right-clicking a local row toggles that score's validation state.
+	if isPress and btn == "DeviceButton_right mouse button" then
+		if currentView == VIEW_ONLINE and IsMouseOverCentered(SCREEN_CENTER_X - overlayW/2 + 75, SCREEN_CENTER_Y - overlayH/2 + 40, 100, 18) then
+			showInvalidScores = not showInvalidScores
+			currentPage = 1
+			scoresActor:playcommand("RefreshScores")
+			return true
+		end
+
+		if currentView == VIEW_LOCAL then
+			for ri = 1, pageSize do
+				local ry = SCREEN_CENTER_Y + rowsStartY + (ri - 1) * rowH + rowH / 2
+				if IsMouseOverCentered(SCREEN_CENTER_X, ry, overlayW - 50, rowH) then
+					local entry = displayedScores[(currentPage - 1) * pageSize + ri]
+					local score = entry and entry.score
+					if score and type(score) ~= "table" and type(score.ToggleEtternaValidation) == "function" then
+						score:ToggleEtternaValidation()
+						HV.WheelData.Reset()
+						MESSAGEMAN:Broadcast("HV_WheelScoresChanged")
+						ms.ok(score:GetEtternaValid() and "Score validated" or "Score invalidated")
+						scoresActor:playcommand("RefreshScores")
+						return true
 					end
 				end
-				return true
 			end
+		end
+		return true
+	end
 
-			if isPress and btn == "DeviceButton_left mouse button" then
-				-- Close on outside click
-				if not IsMouseOverCentered(SCREEN_CENTER_X, SCREEN_CENTER_Y, overlayW, overlayH) then
-					MESSAGEMAN:Broadcast("SelectMusicTabChanged", {Tab = ""})
-					return true
-				end
+	if isPress and btn == "DeviceButton_left mouse button" then
+		-- Close on outside click
+		if not IsMouseOverCentered(SCREEN_CENTER_X, SCREEN_CENTER_Y, overlayW, overlayH) then
+			focus.closeTab(event)
+			return true
+		end
 
-				-- Close button
-				if IsMouseOverCentered(SCREEN_CENTER_X + overlayW/2 - 16, SCREEN_CENTER_Y - overlayH/2 + 16, 24, 24) then
-					MESSAGEMAN:Broadcast("SelectMusicTabChanged", {Tab = ""})
-					return true
-				end
+		-- Close button
+		if IsMouseOverCentered(SCREEN_CENTER_X + overlayW/2 - 16, SCREEN_CENTER_Y - overlayH/2 + 16, 24, 24) then
+			focus.closeTab(event)
+			return true
+		end
 
-				-- Mode toggle
-				if IsMouseOverCentered(SCREEN_CENTER_X + overlayW/2 - 55, SCREEN_CENTER_Y - overlayH/2 + 18, 100, 18) then
+		-- Mode toggle
+		if IsMouseOverCentered(SCREEN_CENTER_X + overlayW/2 - 55, SCREEN_CENTER_Y - overlayH/2 + 18, 100, 18) then
+			if currentView == VIEW_LOCAL then
+				replayRequestToken = replayRequestToken + 1
+				currentView = VIEW_ONLINE
+				FetchOnlineScores()
+			else
+				replayRequestToken = replayRequestToken + 1
+				currentView = VIEW_LOCAL
+				GetLocalScores()
+			end
+			currentPage = 1
+			scoresActor:playcommand("RefreshScores")
+			return true
+		end
+
+		-- Rate button
+		if IsMouseOverCentered(SCREEN_CENTER_X + overlayW/2 - 145, SCREEN_CENTER_Y - overlayH/2 + 18, 65, 18) then
+			filterCurrentRate = not filterCurrentRate
+			currentPage = 1
+			if currentView == VIEW_LOCAL then
+				GetLocalScores()
+			end
+			scoresActor:playcommand("RefreshScores")
+			return true
+		end
+
+		-- Invalid score visibility button
+		if currentView == VIEW_ONLINE and IsMouseOverCentered(SCREEN_CENTER_X - overlayW/2 + 75, SCREEN_CENTER_Y - overlayH/2 + 40, 100, 18) then
+			showInvalidScores = not showInvalidScores
+			currentPage = 1
+			scoresActor:playcommand("RefreshScores")
+			return true
+		end
+
+		-- Sort button
+		if IsMouseOverCentered(SCREEN_CENTER_X + overlayW/2 - 215, SCREEN_CENTER_Y - overlayH/2 + 18, 65, 18) then
+			currentSort = (currentSort == SORT_SSR) and SORT_WIFE or SORT_SSR
+			currentPage = 1
+			scoresActor:playcommand("RefreshScores")
+			return true
+		end
+
+		-- J4 Display button
+		local normPref = PREFSMAN:GetPreference("SortBySSRNormPercent")
+		if not normPref and IsMouseOverCentered(SCREEN_CENTER_X + overlayW/2 - 285, SCREEN_CENTER_Y - overlayH/2 + 18, 65, 18) then
+			displayAsJ4 = not displayAsJ4
+			currentPage = 1
+			scoresActor:playcommand("RefreshScores")
+			return true
+		end
+
+		-- Row interaction
+		local replayX = SCREEN_CENTER_X + 305
+		for ri = 1, pageSize do
+			local ry = SCREEN_CENTER_Y + rowsStartY + (ri - 1) * rowH + rowH / 2
+
+			-- Replay button
+			-- Check Replay Button.
+			if IsMouseOverCentered(replayX, ry, 35, 30) then
+				local idx = (currentPage - 1) * pageSize + ri
+				local entry = displayedScores[idx]
+				if entry then
+					local ss = entry.score
 					if currentView == VIEW_LOCAL then
-						replayRequestToken = replayRequestToken + 1
-						currentView = VIEW_ONLINE
-						FetchOnlineScores()
+						HV.OnlineReplayActive = false
+						HV.OnlineReplayName = nil
+						HV.OnlineEvaluationName = nil
+						if ss:HasReplayData() then
+							screen:PlayReplay(ss)
+						end
 					else
-						replayRequestToken = replayRequestToken + 1
-						currentView = VIEW_LOCAL
-						GetLocalScores()
-					end
-					currentPage = 1
-					scoresActor:playcommand("RefreshScores")
-					return true
-				end
-
-				-- Rate button
-				if IsMouseOverCentered(SCREEN_CENTER_X + overlayW/2 - 145, SCREEN_CENTER_Y - overlayH/2 + 18, 65, 18) then
-					filterCurrentRate = not filterCurrentRate
-					currentPage = 1
-					if currentView == VIEW_LOCAL then
-						GetLocalScores()
-					end
-					scoresActor:playcommand("RefreshScores")
-					return true
-				end
-
-				-- Invalid score visibility button
-				if currentView == VIEW_ONLINE and IsMouseOverCentered(SCREEN_CENTER_X - overlayW/2 + 75, SCREEN_CENTER_Y - overlayH/2 + 40, 100, 18) then
-					showInvalidScores = not showInvalidScores
-					currentPage = 1
-					scoresActor:playcommand("RefreshScores")
-					return true
-				end
-
-				-- Sort button
-				if IsMouseOverCentered(SCREEN_CENTER_X + overlayW/2 - 215, SCREEN_CENTER_Y - overlayH/2 + 18, 65, 18) then
-					currentSort = (currentSort == SORT_SSR) and SORT_WIFE or SORT_SSR
-					currentPage = 1
-					scoresActor:playcommand("RefreshScores")
-					return true
-				end
-
-				-- J4 Display button
-				local normPref = PREFSMAN:GetPreference("SortBySSRNormPercent")
-				if not normPref and IsMouseOverCentered(SCREEN_CENTER_X + overlayW/2 - 285, SCREEN_CENTER_Y - overlayH/2 + 18, 65, 18) then
-					displayAsJ4 = not displayAsJ4
-					currentPage = 1
-					scoresActor:playcommand("RefreshScores")
-					return true
-				end
-
-				-- Row interaction
-				local replayX = SCREEN_CENTER_X + 305
-				for ri = 1, pageSize do
-					local ry = SCREEN_CENTER_Y + rowsStartY + (ri - 1) * rowH + rowH / 2
-					
-					-- Replay button
-					-- Check Replay Button.
-					if IsMouseOverCentered(replayX, ry, 35, 30) then
-						local idx = (currentPage - 1) * pageSize + ri
-						local entry = displayedScores[idx]
-						if entry then
-							local ss = entry.score
-							if currentView == VIEW_LOCAL then
+						-- Online Replay: Request data first, then play
+						requestSelectedOnlineReplay(ss, function(owner)
+							HV.OnlineReplayActive = true
+							HV.OnlineReplayName = GetScoreDisplayName(ss)
+							HV.OnlineEvaluationName = HV.OnlineReplayName
+							if not owner:PlayReplay(ss) then
 								HV.OnlineReplayActive = false
 								HV.OnlineReplayName = nil
 								HV.OnlineEvaluationName = nil
-								if ss:HasReplayData() then
-									SCREENMAN:GetTopScreen():PlayReplay(ss)
-								end
-							else
-								-- Online Replay: Request data first, then play
-								requestSelectedOnlineReplay(ss, function(owner)
-									HV.OnlineReplayActive = true
-									HV.OnlineReplayName = GetScoreDisplayName(ss)
-									HV.OnlineEvaluationName = HV.OnlineReplayName
-									if not owner:PlayReplay(ss) then
-										HV.OnlineReplayActive = false
-										HV.OnlineReplayName = nil
-										HV.OnlineEvaluationName = nil
-									end
-								end)
 							end
-						end
-						return true
-					end
-
-					-- Check Row Click (View Score)
-					if IsMouseOverCentered(SCREEN_CENTER_X, ry, overlayW - 50, rowH) then
-						local idx = (currentPage - 1) * pageSize + ri
-						local entry = displayedScores[idx]
-						if entry then
-							local ss = entry.score
-							local rowLeft = SCREEN_CENTER_X - overlayW / 2 + 25
-							local localX = INPUTFILTER:GetMouseX() - rowLeft
-							-- Online name and Wife% cells link to EO. If score metadata
-							-- is incomplete, retain the normal evaluation behavior.
-							if currentView == VIEW_ONLINE and localX >= 30 and localX < 180 then
-								if not OpenOnlinePlayer(ss) and not ShowScoreOffsetPlot(ss) then ms.ok("Replay not available") end
-							elseif currentView == VIEW_ONLINE and localX >= 180 and localX < 280 then
-								-- GetScoreid is the Etterna online-score API method.
-								if not OpenOnlineScore(ss) then ms.ok("Online score page unavailable") end
-							else
-								if currentView == VIEW_LOCAL then
-									HV.Score.OpenLocalEvaluation(screen, ss)
-								elseif not ShowScoreOffsetPlot(ss) then
-									ms.ok("Replay not available")
-								end
-							end
-						end
-						return true
+						end)
 					end
 				end
-			end
-
-			-- Paging handling
-			if isPress then
-				if btn == "MenuLeft" or event.button == "Left" or event.DeviceInput.button == "DeviceButton_left" then
-					MESSAGEMAN:Broadcast("TabNavigation", {dir = -1})
-					return true
-				elseif btn == "MenuRight" or event.button == "Right" or event.DeviceInput.button == "DeviceButton_right" then
-					MESSAGEMAN:Broadcast("TabNavigation", {dir = 1})
-					return true
-				end
-			end
-
-			if event.button == "Back" or event.DeviceInput.button == "DeviceButton_escape" then
-				MESSAGEMAN:Broadcast("SelectMusicTabChanged", {Tab = ""})
 				return true
 			end
 
-			return true
-		end)
-	end,
-}
+			-- Check Row Click (View Score)
+			if IsMouseOverCentered(SCREEN_CENTER_X, ry, overlayW - 50, rowH) then
+				local idx = (currentPage - 1) * pageSize + ri
+				local entry = displayedScores[idx]
+				if entry then
+					local ss = entry.score
+					local rowLeft = SCREEN_CENTER_X - overlayW / 2 + 25
+					local localX = INPUTFILTER:GetMouseX() - rowLeft
+					-- Online name and Wife% cells link to EO. If score metadata
+					-- is incomplete, retain the normal evaluation behavior.
+					if currentView == VIEW_ONLINE and localX >= 30 and localX < 180 then
+						if not OpenOnlinePlayer(ss) and not ShowScoreOffsetPlot(ss) then ms.ok("Replay not available") end
+					elseif currentView == VIEW_ONLINE and localX >= 180 and localX < 280 then
+						-- GetScoreid is the Etterna online-score API method.
+						if not OpenOnlineScore(ss) then ms.ok("Online score page unavailable") end
+					else
+						if currentView == VIEW_LOCAL then
+							HV.Score.OpenLocalEvaluation(screen, ss)
+						elseif not ShowScoreOffsetPlot(ss) then
+							ms.ok("Replay not available")
+						end
+					end
+				end
+				return true
+			end
+		end
+	end
+	return true
+end
 
-return t
+return t, handleInput

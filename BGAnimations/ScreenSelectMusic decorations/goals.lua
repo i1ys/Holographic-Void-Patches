@@ -1,5 +1,7 @@
 --- Holographic Void: Goals Tab
 
+local focus = ...
+
 local accentColor = HVColor.Accent
 local dimText = color("0.45,0.45,0.45,1")
 local subText = color("0.65,0.65,0.65,1")
@@ -13,7 +15,6 @@ local rowH = 34
 local numGoals = 8
 local ind = 0 -- scroll offset
 local goalsActor = nil
-local whee = nil
 local goaltable = {}
 
 local function getProfile()
@@ -120,7 +121,7 @@ local function setGoalPercent(goal, answer)
 	return goal:GetPercent() ~= previous
 end
 
-local function deleteGoal(goal)
+local function deleteGoal(goal, screen)
 	-- The engine deletes by chart key and assignment second.
 	local key, assigned = goal:GetChartKey(), goal:WhenAssigned()
 	local matches = 0
@@ -136,7 +137,8 @@ local function deleteGoal(goal)
 	goal:Delete()
 	saveGoals()
 	refreshGoalView()
-	if whee then whee:RebuildWheelItems() end
+	local wheel = screen:GetMusicWheel()
+	if wheel then wheel:RebuildWheelItems() end
 end
 
 local function formatGoalPercent(pct)
@@ -159,10 +161,6 @@ local t = Def.ActorFrame {
 	InitCommand = function(self)
 		goalsActor = self
 		self:xy(SCREEN_CENTER_X, SCREEN_CENTER_Y):visible(false)
-	end,
-	BeginCommand = function(self)
-		local screen = SCREENMAN:GetTopScreen()
-		if screen and screen.GetMusicWheel then whee = screen:GetMusicWheel() end
 	end,
 	SelectMusicTabChangedMessageCommand = function(self, params)
 		if params.Tab == "GOALS" then
@@ -418,99 +416,83 @@ for i = 1, numGoals do
 	t[#t + 1] = makeGoalRow(i)
 end
 
--- Input handler
-t[#t + 1] = Def.ActorFrame {
-	BeginCommand = function(self)
-		local screen = SCREENMAN:GetTopScreen()
-		if not screen then return end
-		screen:AddInputCallback(function(event)
-			if not goalsActor or not goalsActor:GetVisible() then return false end
-			if not event or not event.DeviceInput then return true end
-			
-			local btn = event.DeviceInput.button or ""
-			local evType = event.type
-			local isRight = btn == "DeviceButton_right mouse button"
-			local mx, my = INPUTFILTER:GetMouseX(), INPUTFILTER:GetMouseY()
-			
-			if evType ~= "InputEventType_FirstPress" then return true end
+local function handleInput(event, screen)
+	if not goalsActor or not goalsActor:GetVisible() then return false end
 
-			-- Add Goal Button (Top Right)
-			if btn == "DeviceButton_left mouse button" and evType == "InputEventType_FirstPress" then
-				local btnCX = SCREEN_CENTER_X + (overlayW / 2) - 85
-				local btnCY = SCREEN_CENTER_Y - (overlayH / 2) + 28
-				if mx >= btnCX - 55 and mx <= btnCX + 55 and my >= btnCY - 14 and my <= btnCY + 14 then
-					addCurrentGoal()
-					return true
-				end
-			end
+	local btn = event.DeviceInput.button or ""
+	local isRight = btn == "DeviceButton_right mouse button"
+	local mx, my = INPUTFILTER:GetMouseX(), INPUTFILTER:GetMouseY()
 
-			-- Scroll (Now routed via global TabNavigation in default.lua)
+	-- Add Goal Button (Top Right)
+	if btn == "DeviceButton_left mouse button" then
+		local btnCX = SCREEN_CENTER_X + (overlayW / 2) - 85
+		local btnCY = SCREEN_CENTER_Y - (overlayH / 2) + 28
+		if mx >= btnCX - 55 and mx <= btnCX + 55 and my >= btnCY - 14 and my <= btnCY + 14 then
+			addCurrentGoal()
+			return true
+		end
+	end
 
-			-- Row Clicks
-			if btn == "DeviceButton_left mouse button" or btn == "DeviceButton_right mouse button" then
-				if mx < SCREEN_CENTER_X - overlayW/2 or mx > SCREEN_CENTER_X + overlayW/2 or my < SCREEN_CENTER_Y - overlayH/2 or my > SCREEN_CENTER_Y + overlayH/2 then
-					MESSAGEMAN:Broadcast("SelectMusicTabChanged", {Tab = ""})
-					return true
-				end
+	-- Row Clicks
+	if btn == "DeviceButton_left mouse button" or btn == "DeviceButton_right mouse button" then
+		if mx < SCREEN_CENTER_X - overlayW/2 or mx > SCREEN_CENTER_X + overlayW/2 or my < SCREEN_CENTER_Y - overlayH/2 or my > SCREEN_CENTER_Y + overlayH/2 then
+			focus.closeTab(event)
+			return true
+		end
 
-				for ri = 1, numGoals do
-					local rowTop = SCREEN_CENTER_Y + rowStartY + (ri - 1) * rowH
-					local rowLeft = SCREEN_CENTER_X - overlayW/2 + 24
-					if my >= rowTop and my <= rowTop + rowH then
-						local gIdx = ri + ind
-						if gIdx <= #goaltable then
-							local sg = goaltable[gIdx]
-							local hx = mx - rowLeft
+		for ri = 1, numGoals do
+			local rowTop = SCREEN_CENTER_Y + rowStartY + (ri - 1) * rowH
+			local rowLeft = SCREEN_CENTER_X - overlayW/2 + 24
+			if my >= rowTop and my <= rowTop + rowH then
+				local gIdx = ri + ind
+				if gIdx <= #goaltable then
+					local sg = goaltable[gIdx]
+					local hx = mx - rowLeft
 
-							if hx >= 0 and hx <= 35 then
-								if not isRight then deleteGoal(sg) end
-								return true
-							end
+					if hx >= 0 and hx <= 35 then
+						if not isRight then deleteGoal(sg, screen) end
+						return true
+					end
 
-							if hx > 35 and hx <= 75 then
-								if not sg:IsAchieved() then
-									local priority = sg:GetPriority()
-									sg:SetPriority(priority + (isRight and -1 or 1))
-									if sg:GetPriority() ~= priority then saveGoals() end
-									goalsActor:playcommand("GoalTableRefresh")
-								end
-								return true
-							end
-
-							if hx >= 360 and hx < 410 then
-								editGoal(sg, "RateLabel", 6, string.format("%.2f", sg:GetRate()), setGoalRate)
-								return true
-							end
-
-							if hx >= 410 and hx <= 510 then
-								editGoal(sg, "TargetLabel", 12, formatGoalPercent(sg:GetPercent()), setGoalPercent)
-								return true
-							end
-
-							-- Song click find
-							if hx >= 75 and hx <= 360 and not isRight then
-								local ck = sg:GetChartKey()
-								if ck then
-									local song = SONGMAN:GetSongByChartKey(ck)
-									if song and whee then whee:SelectSong(song) end
-								end
-								MESSAGEMAN:Broadcast("SelectMusicTabChanged", {Tab = ""})
-								return true
-							end
+					if hx > 35 and hx <= 75 then
+						if not sg:IsAchieved() then
+							local priority = sg:GetPriority()
+							sg:SetPriority(priority + (isRight and -1 or 1))
+							if sg:GetPriority() ~= priority then saveGoals() end
+							goalsActor:playcommand("GoalTableRefresh")
 						end
+						return true
+					end
+
+					if hx >= 360 and hx < 410 then
+						editGoal(sg, "RateLabel", 6, string.format("%.2f", sg:GetRate()), setGoalRate)
+						return true
+					end
+
+					if hx >= 410 and hx <= 510 then
+						editGoal(sg, "TargetLabel", 12, formatGoalPercent(sg:GetPercent()), setGoalPercent)
+						return true
+					end
+
+					-- Song click find
+					if hx >= 75 and hx <= 360 and not isRight then
+						local ck = sg:GetChartKey()
+						if ck then
+							local song = SONGMAN:GetSongByChartKey(ck)
+							local wheel = screen:GetMusicWheel()
+							if song and wheel then wheel:SelectSong(song) end
+						end
+						focus.closeTab(event)
 						return true
 					end
 				end
 				return true
 			end
+		end
+		return true
+	end
 
-			if event.button == "Back" or event.DeviceInput.button == "DeviceButton_escape" then
-				MESSAGEMAN:Broadcast("SelectMusicTabChanged", {Tab = ""})
-				return true
-			end
-			return false
-		end)
-	end,
-}
+	return false
+end
 
-return t
+return t, handleInput

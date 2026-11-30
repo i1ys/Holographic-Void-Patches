@@ -41,7 +41,7 @@ local bgCard = color("0.06,0.06,0.06,0.9")
 local profileOverlayActor = nil
 local globalTooltipActor = nil
 local focus = LoadActor("input_focus.lua")
-local filterInput
+local tabInputs = {}
 local searchRefreshPending
 local searchString = ""
 local requestedSearch = ""
@@ -579,8 +579,7 @@ local function handleHeaderAndFooter(event, screen, x, y)
 		if HV.ActiveTab == "" then
 			screen:Cancel()
 		else
-			focus.hold(event)
-			MESSAGEMAN:Broadcast("SelectMusicTabChanged", {Tab = ""})
+			focus.closeTab(event)
 		end
 		return true
 	end
@@ -776,7 +775,9 @@ main_af[#main_af + 1] = Def.ActorFrame {
 				end
 			end
 
-			-- 2. Mouse Click
+			local tabInput = tabInputs[HV.ActiveTab]
+
+			-- Mouse input goes to the active tab after the shared controls.
 			if btn == "DeviceButton_right mouse button" and evType == "InputEventType_FirstPress" then
 				-- A. Handle Score Validation if over a row
 				if HV.ActiveTab == "PROFILE" then
@@ -801,7 +802,7 @@ main_af[#main_af + 1] = Def.ActorFrame {
 					return true
 				end
 
-				-- Skip general overlay buttons and fallback traps if a decoration tab is busy
+				if tabInput then return tabInput(event, screen) end
 				if HV.ActiveTab ~= "" and HV.ActiveTab ~= "PROFILE" then return false end
 			end
 			if btn == "DeviceButton_left mouse button" and evType == "InputEventType_FirstPress" then
@@ -813,14 +814,12 @@ main_af[#main_af + 1] = Def.ActorFrame {
 				-- If PROFILE tab is open, handle click-outside to close
 				if HV.ActiveTab == "PROFILE" then
 					if not IsMouseOverCentered(SCREEN_CENTER_X, SCREEN_CENTER_Y, overlayW, overlayH) then
-						focus.hold(event)
-						MESSAGEMAN:Broadcast("SelectMusicTabChanged", {Tab = ""})
+						focus.closeTab(event)
 						return true
 					end
 				end
 
-				if HV.ActiveTab == "FILTERS" then return filterInput(event) end
-				-- Other decoration tabs handle their own input.
+				if tabInput then return tabInput(event, screen) end
 				if HV.ActiveTab ~= "" and HV.ActiveTab ~= "PROFILE" then return false end
 
 				-- Check Login Button logic (btnCX/btnCY defined above)
@@ -928,7 +927,7 @@ main_af[#main_af + 1] = Def.ActorFrame {
 				end
 			end
 			
-			if HV.ActiveTab == "FILTERS" and filterInput(event) then return true end
+			if HV.ActiveTab == "FILTERS" and tabInput(event) then return true end
 
 			-- 2.6 Mouse Wheel & Keyboard Navigation
 			-- BLOCKED if an overlay tab is open
@@ -949,7 +948,7 @@ main_af[#main_af + 1] = Def.ActorFrame {
 				["Right"] = 1,
 			}
 			
-			local dir = navigationBtns[btn] or gameBtnDirs[logicalBtn]
+			local dir = navigationBtns[btn] or gameBtnDirs[logicalBtn] or gameBtnDirs[event.button]
 			
 			if dir then
 				if HV.ActiveTab ~= "" and HV.ActiveTab ~= "SEARCH" then
@@ -998,8 +997,7 @@ main_af[#main_af + 1] = Def.ActorFrame {
 				if button == "devicebutton_backspace" then
 					if editing then
 						if searchString == "" then
-							focus.hold(event)
-							MESSAGEMAN:Broadcast("SelectMusicTabChanged", {Tab = ""})
+							focus.closeTab(event)
 						else
 							setSearchText(searchString:gsub("[^\128-\191][\128-\191]*$", ""), instant, true)
 						end
@@ -1014,8 +1012,7 @@ main_af[#main_af + 1] = Def.ActorFrame {
 				if isEnter then
 					if evType == "InputEventType_FirstPress" then
 						setSearchText(searchString, true)
-						focus.hold(event)
-						MESSAGEMAN:Broadcast("SelectMusicTabChanged", {Tab = ""})
+						focus.closeTab(event)
 					end
 					return true
 				end
@@ -1054,10 +1051,9 @@ main_af[#main_af + 1] = Def.ActorFrame {
 				if isEnter and HV.ActiveTab == "" and searchBlocksWheelSelection(screen) then return true end
 
 				-- Close any active tab on Escape or Back
-				if btn == "DeviceButton_escape" or logicalBtn == "Back" then
+				if btn == "DeviceButton_escape" or logicalBtn == "Back" or event.button == "Back" then
 					if HV.ActiveTab ~= "" then
-						focus.hold(event)
-						MESSAGEMAN:Broadcast("SelectMusicTabChanged", {Tab = ""})
+						focus.closeTab(event)
 						return true
 					end
 				end
@@ -1071,8 +1067,7 @@ main_af[#main_af + 1] = Def.ActorFrame {
 				end
 			end
 			
-			-- FALLBACK TRAPPING: PROFILE sinks everything internally.
-			-- Other tabs handle their own sinking in their callbacks.
+			if tabInput and HV.ActiveTab ~= "FILTERS" then return true end
 			if HV.ActiveTab == "PROFILE" then
 				if IsMouseOverCentered(SCREEN_CENTER_X, SCREEN_CENTER_Y, overlayW, overlayH) then
 					return true
@@ -2131,12 +2126,12 @@ main_af[#main_af + 1] = LoadActor("bgm.lua")
 
 main_af[#main_af + 1] = LoadActor("../ScreenChartPreview overlay/default.lua")
 
--- Load Decoration Overlays (Initially hidden, using standard Toggle[NAME]Overlay messages)
+-- Load the tab views and their screen-local input handlers.
 local decorOverlays = {"scores", "filters", "playlists", "tags", "goals"}
 for _, name in ipairs(decorOverlays) do
 	local panel, onInput = LoadActor("../ScreenSelectMusic decorations/" .. name .. ".lua", focus, queueTagFilter)
 	main_af[#main_af + 1] = panel
-	if name == "filters" then filterInput = onInput end
+	tabInputs[name:upper()] = onInput
 end
 
 main_af[#main_af + 1] = LoadActor("../_cursor")

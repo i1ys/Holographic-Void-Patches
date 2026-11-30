@@ -163,6 +163,15 @@ local t = Def.ActorFrame {
 			self:visible(false)
 		end
 	end,
+	TabNavigationMessageCommand = function(self, params)
+		if not self:GetVisible() or not params or not params.dir then return end
+		local totalPages = math.max(1, math.ceil(#allTags / pageSize))
+		local newPage = math.max(1, math.min(totalPages, currentPage + params.dir))
+		if newPage ~= currentPage then
+			currentPage = newPage
+			self:playcommand("RefreshTags")
+		end
+	end,
 	CurrentStepsChangedMessageCommand = function(self)
 		if self:GetVisible() then
 			RefreshData()
@@ -309,95 +318,63 @@ t.RefreshTagsCommand = function(self)
 	if ft then ft:playcommand("RefreshTags") end
 end
 
--- Input handler
-t[#t + 1] = Def.ActorFrame {
-	BeginCommand = function(self)
-		local screen = SCREENMAN:GetTopScreen()
-		if not screen then return end
-		screen:AddInputCallback(function(event)
-			if not focus.isCurrent() or not tagsActor or not tagsActor:GetVisible() then return false end
-			if not event or not event.DeviceInput then return false end
-			if event.type ~= "InputEventType_FirstPress" then return false end
-			local btn = event.DeviceInput.button
+local function handleInput(event)
+	if not tagsActor or not tagsActor:GetVisible() then return false end
+	local btn = event.DeviceInput.button
 
-			-- 1. Pagination
-			local dir = 0
-			if btn == "DeviceButton_mousewheel down" or btn == "DeviceButton_right" or btn == "DeviceButton_down" then dir = 1 end
-			if btn == "DeviceButton_mousewheel up" or btn == "DeviceButton_left" or btn == "DeviceButton_up" then dir = -1 end
-			if dir ~= 0 then
-				local totalPages = math.max(1, math.ceil(#allTags / pageSize))
-				local newPage = math.max(1, math.min(totalPages, currentPage + dir))
-				if newPage ~= currentPage then
-					currentPage = newPage
-					tagsActor:playcommand("RefreshTags")
-				end
-				return true
-			end
+	if btn == "DeviceButton_left mouse button" or btn == "DeviceButton_right mouse button" then
+		local mx, my = INPUTFILTER:GetMouseX(), INPUTFILTER:GetMouseY()
+		local isRight = btn == "DeviceButton_right mouse button"
 
-			-- 2. Mouse Clicks
-			if btn == "DeviceButton_left mouse button" or btn == "DeviceButton_right mouse button" then
-				local mx, my = INPUTFILTER:GetMouseX(), INPUTFILTER:GetMouseY()
-				local isRight = btn == "DeviceButton_right mouse button"
-
-				-- Close on outside click
-				if not IsMouseOverCentered(SCREEN_CENTER_X, SCREEN_CENTER_Y, overlayW, overlayH) then
-					if HV.ActiveTab == "TAGS" then
-						MESSAGEMAN:Broadcast("SelectMusicTabChanged", {Tab = ""})
-					end
-					return true
-				end
-
-				-- Filter Toggle Button
-				local ftY = SCREEN_CENTER_Y - overlayH/2 + 23
-				if IsMouseOverCentered(SCREEN_CENTER_X - overlayW/2 + 150, ftY, 100, 22) then
-					if next(filterTags) then
-						filterTags = {}
-					else
-						for tag in pairs(songTags) do
-							filterTags[tag] = true
-						end
-					end
-					refreshTagFilter(TAGMAN:get_data().playerTags or {})
-					tagsActor:playcommand("RefreshTags")
-					return true
-				end
-
-				-- New Tag button
-				if not isRight and IsMouseOverCentered(SCREEN_CENTER_X + overlayW/2 - 60, SCREEN_CENTER_Y - overlayH/2 + 20, 90, 20) then
-					AddNewTag()
-					return true
-				end
-
-				-- Row clicks
-				for i = 1, pageSize do
-					local rowY = SCREEN_CENTER_Y + rowsStartY + (i-1) * rowH
-					if IsMouseOverCentered(SCREEN_CENTER_X, rowY, overlayW - 32, rowH - 4) then
-						local idx = (currentPage - 1) * pageSize + i
-						if idx <= #allTags then
-							local name = allTags[idx]
-							if not isRight then
-								ToggleTag(name)
-							else
-								DeleteTag(name)
-							end
-						end
-						return true
-					end
-				end
-				
-				-- Sink all other clicks inside the overlay
-				return true
-			end
-
-			if event.button == "Back" or event.DeviceInput.button == "DeviceButton_escape" then
-				MESSAGEMAN:Broadcast("SelectMusicTabChanged", {Tab = ""})
-				return true
-			end
-
-			-- Sink all input when overlay is visible
+		-- Close on outside click
+		if not IsMouseOverCentered(SCREEN_CENTER_X, SCREEN_CENTER_Y, overlayW, overlayH) then
+			focus.closeTab(event)
 			return true
-		end)
-	end,
-}
+		end
 
-return t
+		-- Filter Toggle Button
+		local ftY = SCREEN_CENTER_Y - overlayH/2 + 23
+		if IsMouseOverCentered(SCREEN_CENTER_X - overlayW/2 + 150, ftY, 100, 22) then
+			if next(filterTags) then
+				filterTags = {}
+			else
+				for tag in pairs(songTags) do
+					filterTags[tag] = true
+				end
+			end
+			refreshTagFilter(TAGMAN:get_data().playerTags or {})
+			tagsActor:playcommand("RefreshTags")
+			return true
+		end
+
+		-- New Tag button
+		if not isRight and IsMouseOverCentered(SCREEN_CENTER_X + overlayW/2 - 60, SCREEN_CENTER_Y - overlayH/2 + 20, 90, 20) then
+			AddNewTag()
+			return true
+		end
+
+		-- Row clicks
+		for i = 1, pageSize do
+			local rowY = SCREEN_CENTER_Y + rowsStartY + (i-1) * rowH
+			if IsMouseOverCentered(SCREEN_CENTER_X, rowY, overlayW - 32, rowH - 4) then
+				local idx = (currentPage - 1) * pageSize + i
+				if idx <= #allTags then
+					local name = allTags[idx]
+					if not isRight then
+						ToggleTag(name)
+					else
+						DeleteTag(name)
+					end
+				end
+				return true
+			end
+		end
+
+		-- Sink all other clicks inside the overlay
+		return true
+	end
+
+	return false
+end
+
+return t, handleInput

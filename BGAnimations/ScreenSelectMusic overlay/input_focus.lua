@@ -60,6 +60,11 @@ function focus.hold(event)
 	syncRedirection()
 end
 
+function focus.closeTab(event)
+	focus.hold(event)
+	MESSAGEMAN:Broadcast("SelectMusicTabChanged", {Tab = ""})
+end
+
 function focus.setTab(tab)
 	if not focus.isCurrent() then return end
 	HV.ActiveTab = tab or ""
