@@ -16,10 +16,6 @@ return Def.ActorFrame {
 	InitCommand = function(self)
 		self:xy(gameplay.gameplayCoord("DisplayPercentX"), gameplay.gameplayCoord("DisplayPercentY"))
 			:zoom(gameplay.gameplaySize("DisplayPercentZoom")):diffusealpha(0.8)
-		self:visible(gameplay.minimalisticHUDVisible(showCurrentWife))
-	end,
-	HV_MinimalisticModeChangedMessageCommand = function(self, params)
-		gameplay.animateGameplayHUDVisibility(self, gameplay.minimalisticHUDVisible(showCurrentWife, params and params.Enabled))
 	end,
 	OnCommand = function(self)
 		setMovableActor({"DeviceButton_w", "DeviceButton_e"}, self, self:GetChild("Border"))

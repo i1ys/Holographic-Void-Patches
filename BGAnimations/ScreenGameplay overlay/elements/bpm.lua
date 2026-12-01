@@ -1,8 +1,6 @@
 local gameplay = ...
 local gameplayCoord = gameplay.gameplayCoord
 local gameplaySize = gameplay.gameplaySize
-local minimalisticHUDVisible = gameplay.minimalisticHUDVisible
-local animateGameplayHUDVisibility = gameplay.animateGameplayHUDVisibility
 local subText = gameplay.subText
 
 if not gameplay.isSync then
@@ -10,10 +8,6 @@ return Def.ActorFrame {
 	Name = "BPMText",
 	InitCommand = function(self)
 		self:xy(gameplayCoord("BPMTextX"), gameplayCoord("BPMTextY")):zoom(gameplaySize("BPMTextZoom"))
-		self:visible(minimalisticHUDVisible(true))
-	end,
-	HV_MinimalisticModeChangedMessageCommand = function(self, params)
-		animateGameplayHUDVisibility(self, minimalisticHUDVisible(true, params and params.Enabled))
 	end,
 	OnCommand = function(self)
 		setMovableActor({"DeviceButton_x", "DeviceButton_c"}, self, self:GetChild("Border"))

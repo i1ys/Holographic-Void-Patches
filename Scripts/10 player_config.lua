@@ -138,6 +138,7 @@ local function normalizePlayer(data)
 	for key in pairs(Config.GameplayHUD) do
 		data[key] = Config.NormalizeGameplayHUD(key, data[key])
 	end
+	data.HV_MinimalisticMode = nil
 	data.CustomizeGameplay = nil
 	data.PracticeMode = nil
 	for key, default in pairs(defaultConfig) do

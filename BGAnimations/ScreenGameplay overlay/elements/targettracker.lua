@@ -1,8 +1,6 @@
 local gameplay = ...
 local gameplayCoord = gameplay.gameplayCoord
 local gameplaySize = gameplay.gameplaySize
-local minimalisticHUDVisible = gameplay.minimalisticHUDVisible
-local animateGameplayHUDVisibility = gameplay.animateGameplayHUDVisibility
 local ThemePrefs = HV.LegacyPrefs
 
 local showGoalTrackerText = HV.ShowGoalTrackerText() and not gameplay.isSync
@@ -22,10 +20,6 @@ if showGoalTrackerText then
 		Name = "TextPacemaker",
 		InitCommand = function(self)
 			self:xy(gameplayCoord("TargetTrackerX"), gameplayCoord("TargetTrackerY")):zoom(gameplaySize("TargetTrackerZoom"))
-			self:visible(minimalisticHUDVisible(showGoalTrackerText))
-		end,
-		HV_MinimalisticModeChangedMessageCommand = function(self, params)
-			animateGameplayHUDVisibility(self, minimalisticHUDVisible(showGoalTrackerText, params and params.Enabled))
 		end,
 		OnCommand = function(self)
 			setMovableActor({"DeviceButton_7", "DeviceButton_8"}, self, self:GetChild("Border"))

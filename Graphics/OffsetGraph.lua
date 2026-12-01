@@ -1227,7 +1227,6 @@ t[#t+1] = Def.ActorMultiVertex{
 	JudgeDisplayChangedMessageCommand = function(self) self:queuecommand("Update") end
 }
 
-local mineColor = color("#C87781")
 t[#t+1] = Def.ActorMultiVertex{
 	Name = "MineHits",
 	UpdateCommand = function(self, params)
@@ -1235,13 +1234,14 @@ t[#t+1] = Def.ActorMultiVertex{
 		local verts = {}
 		local size = math.min(1.75, params.width / 2, params.height / 2)
 		if size > 0 then
+			local missColor = HV.Color.GetJudgmentPalette().Miss
 			local stroke = size / 4
 			local y = params.height - size
 			local highlightedHand = currentHand()
 			for _, mine in ipairs(plotMineHits) do
 				local x = clampValue(xForTime(mine.time), size, params.width - size)
-				local alpha = 0.65 * alphaForTrack(mine.track, highlightedHand)
-				local tint = {mineColor[1], mineColor[2], mineColor[3], alpha}
+				local alpha = missColor[4] * 0.65 * alphaForTrack(mine.track, highlightedHand)
+				local tint = {missColor[1], missColor[2], missColor[3], alpha}
 				for slope = -1, 1, 2 do
 					local dy = slope * (size - stroke)
 					verts[#verts + 1] = {{x - size, y - dy + stroke, 0}, tint}

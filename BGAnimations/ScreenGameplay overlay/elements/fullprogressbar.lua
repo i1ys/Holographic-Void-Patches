@@ -1,7 +1,5 @@
 local gameplay = ...
 local gameplayCoord = gameplay.gameplayCoord
-local minimalisticHUDVisible = gameplay.minimalisticHUDVisible
-local animateGameplayHUDVisibility = gameplay.animateGameplayHUDVisibility
 local getChartLastSecond = gameplay.getChartLastSecond
 local accentColor = gameplay.accentColor
 local dimText = gameplay.dimText
@@ -24,10 +22,6 @@ return Def.ActorFrame {
 	Name = "ProgressBarContainer",
 	InitCommand = function(self)
 		self:xy(gameplayCoord("FullProgressBarX"), gameplayCoord("FullProgressBarY"))
-		self:visible(minimalisticHUDVisible(showProgressBar))
-	end,
-	HV_MinimalisticModeChangedMessageCommand = function(self, params)
-		animateGameplayHUDVisibility(self, minimalisticHUDVisible(showProgressBar, params and params.Enabled))
 	end,
 	OnCommand = function(self)
 		setMovableActor({"DeviceButton_9"}, self, self:GetChild("Border"))

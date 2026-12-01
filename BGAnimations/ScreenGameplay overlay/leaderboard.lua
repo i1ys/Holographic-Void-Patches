@@ -48,7 +48,7 @@ end
 local highScores = {}
 
 local function leaderboardVisible()
-	return (isNetMultiplayer or leaderboardMode ~= "Off") and not HV.MinimalisticMode()
+	return isNetMultiplayer or leaderboardMode ~= "Off"
 end
 
 local function animateLeaderboardVisibility(self, visible)
@@ -191,9 +191,6 @@ local t = Def.ActorFrame {
 		animateLeaderboardVisibility(self, leaderboardVisible())
 		UpdateScores()
 		self:playcommand("RefreshScores")
-	end,
-	HV_MinimalisticModeChangedMessageCommand = function(self)
-		animateLeaderboardVisibility(self, leaderboardVisible())
 	end,
 	RefreshLeaderboardMessageCommand = function(self)
 		UpdateScores()

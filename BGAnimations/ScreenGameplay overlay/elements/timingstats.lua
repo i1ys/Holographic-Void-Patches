@@ -1,5 +1,6 @@
 local gameplay = ...
 local statType = HV.GetNotefieldStat()
+local showStat = statType ~= "Off" and not gameplay.isSync
 
 local function formatHandDelta(stats)
 	if not stats.handScores then return "-" end
@@ -39,18 +40,14 @@ return Def.ActorFrame {
 	InitCommand = function(self)
 		self:xy(gameplay.gameplayCoord("DisplayMeanX"), gameplay.gameplayCoord("DisplayMeanY"))
 			:zoom(gameplay.gameplaySize("DisplayMeanZoom")):diffusealpha(0)
-		self.HVBaseVisible = statType ~= "Off" and not gameplay.isSync
-		self:visible(gameplay.minimalisticHUDVisible(self.HVBaseVisible))
-	end,
-	HV_MinimalisticModeChangedMessageCommand = function(self, params)
-		gameplay.animateGameplayHUDVisibility(self, gameplay.minimalisticHUDVisible(self.HVBaseVisible, params and params.Enabled))
+		self:visible(showStat)
 	end,
 	OnCommand = function(self)
 		setMovableActor({"DeviceButton_m", "DeviceButton_comma"}, self, self:GetChild("Border"))
 		self:linear(0.2):diffusealpha(0.8)
 	end,
 	SetGameplayStatsCommand = function(self, stats)
-		if self.HVBaseVisible then self:GetChild("Value"):settext(formatStat(stats)) end
+		if showStat then self:GetChild("Value"):settext(formatStat(stats)) end
 	end,
 
 	LoadFont("Common Normal") .. {

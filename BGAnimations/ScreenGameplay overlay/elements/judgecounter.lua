@@ -91,10 +91,6 @@ local counter = Def.ActorFrame {
 	Name = "TallyAndMetrics",
 	InitCommand = function(self)
 		self:xy(gameplay.gameplayCoord("JudgeCounterX"), gameplay.gameplayCoord("JudgeCounterY")):diffusealpha(0.8)
-		self:visible(gameplay.minimalisticHUDVisible(showJudgeCounter))
-	end,
-	HV_MinimalisticModeChangedMessageCommand = function(self, params)
-		gameplay.animateGameplayHUDVisibility(self, gameplay.minimalisticHUDVisible(showJudgeCounter, params and params.Enabled))
 	end,
 	OnCommand = function(self) setMovableActor({"DeviceButton_p"}, self, self:GetChild("Border")) end,
 	SetGameplayStatsCommand = function(self, stats)

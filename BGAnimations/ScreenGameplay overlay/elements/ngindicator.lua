@@ -1,6 +1,4 @@
 local gameplay = ...
-local minimalisticHUDVisible = gameplay.minimalisticHUDVisible
-local animateGameplayHUDVisibility = gameplay.animateGameplayHUDVisibility
 
 if HV.ShowNGIndicator() and not gameplay.isSync then
 	local isReverse = GAMESTATE:GetPlayerState(PLAYER_1):GetCurrentPlayerOptions():UsingReverse()
@@ -9,12 +7,6 @@ if HV.ShowNGIndicator() and not gameplay.isSync then
 
 	local ngFrame = Def.ActorFrame {
 		Name = "NGIndicator",
-		InitCommand = function(self)
-			self:visible(minimalisticHUDVisible(true))
-		end,
-		HV_MinimalisticModeChangedMessageCommand = function(self, params)
-			animateGameplayHUDVisibility(self, minimalisticHUDVisible(true, params and params.Enabled))
-		end,
 	}
 	for i = 1, 4 do
 		ngFrame[#ngFrame + 1] = LoadFont("Common Normal") .. {

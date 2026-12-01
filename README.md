@@ -1,4 +1,4 @@
-# Holographic Void 2
+# Holographic Void 2 [MADE ENTIRELY WITH AI]
 
 Fixing holographic void so it becomes an actually reliable theme that's pretty and has good qol :v:
 
@@ -6,6 +6,8 @@ Fixing holographic void so it becomes an actually reliable theme that's pretty a
 - remove excess features
 - restructure everything so it's actually maintainable
 - fix logic in code
+
+See [Using Holographic Void 2](THEME-GUIDE.md) for setup, controls, and the color reference.
 
 ## Colors
 

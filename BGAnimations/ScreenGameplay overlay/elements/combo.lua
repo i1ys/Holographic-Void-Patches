@@ -1,8 +1,6 @@
 local gameplay = ...
 local gameplayCoord = gameplay.gameplayCoord
 local gameplaySize = gameplay.gameplaySize
-local minimalisticHUDVisible = gameplay.minimalisticHUDVisible
-local animateGameplayHUDVisibility = gameplay.animateGameplayHUDVisibility
 local dimText = gameplay.dimText
 local subText = gameplay.subText
 local brightText = gameplay.brightText
@@ -15,10 +13,6 @@ return Def.ActorFrame {
 	InitCommand = function(self)
 		self:xy(SCREEN_CENTER_X + gameplayCoord("ComboX"), SCREEN_CENTER_Y + gameplayCoord("ComboY")):zoom(gameplaySize("ComboZoom"))
 		self.comboBreaks = 0
-		self:visible(minimalisticHUDVisible(showCombo))
-	end,
-	HV_MinimalisticModeChangedMessageCommand = function(self, params)
-		animateGameplayHUDVisibility(self, minimalisticHUDVisible(showCombo, params and params.Enabled))
 	end,
 	OnCommand = function(self)
 		setMovableActor({"DeviceButton_3", "DeviceButton_4"}, self, self:GetChild("Border"))

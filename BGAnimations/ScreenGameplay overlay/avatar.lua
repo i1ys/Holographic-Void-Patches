@@ -15,15 +15,6 @@ local dimText = color("0.5,0.5,0.5,1")
 local fontZoom = 0.55
 local fontZoomSmall = 0.45
 
-local function animateAvatarVisibility(self, visible)
-	self:stoptweening()
-	if visible then
-		self:visible(true):diffusealpha(0):decelerate(0.18):diffusealpha(1)
-	else
-		self:accelerate(0.14):diffusealpha(0)
-	end
-end
-
 -- Life helper
 local function PLife()
 	-- Priority 1: Direct LifeMeter actor polling (Smoothest, most reliable)
@@ -43,12 +34,9 @@ local t = Def.ActorFrame {
 	InitCommand = function(self)
 		self:xy(panelX, panelY)
 		-- Check if player info should be shown
-		local showPlayerInfo = HV.ShowPlayerInfo() and not HV.MinimalisticMode()
+		local showPlayerInfo = HV.ShowPlayerInfo()
 		self:visible(showPlayerInfo)
 		self:diffusealpha(showPlayerInfo and 1 or 0)
-	end,
-	HV_MinimalisticModeChangedMessageCommand = function(self, params)
-		animateAvatarVisibility(self, HV.ShowPlayerInfo() and not (params and params.Enabled))
 	end,
 
 	-- Panel background

@@ -299,13 +299,6 @@ local HVPrefs = {
 		Choices = {"Off", "Clap", "Metronome", "Both"},
 		Values = {"Off", "Clap", "Metronome", "Both"}
 	},
-	-- Gameplay: Minimalistic Mode
-	HV_MinimalisticMode = {
-		Default = false,
-		Choices = {"Off", "On"},
-		Values = {false, true}
-	},
-
 	-- Gameplay: Judgment Tally Mode
 	HV_JudgeCounterMode = {
 		Default = "Simple",
@@ -346,7 +339,7 @@ local Config = HV.Config
 -- Keep the global definitions readable as defaults for pre-migration HV2 profiles.
 Config.GameplayHUD = {}
 for _, key in ipairs({
-	"HV_MinimalisticMode", "HV_ShowJudgment",
+	"HV_ShowJudgment",
 	"HV_JudgmentAnimation", "HV_PrioritizeLowerJudgements",
 	"HV_ShowCombo", "HV_ComboAnimation", "HV_ShowCurrentWife", "HV_ShowJudgeCounter",
 	"HV_JudgeCounterMode", "HV_ShowNGIndicator", "HV_ShowPlayerInfo",
@@ -536,11 +529,6 @@ function HV.GetNotefieldStat()
 	if val == true or val == "true" or val == "J4" then return "Mean" end
 	if val == false or val == "false" then return "Off" end
 	return val or "Mean"
-end
-
---- Check if minimalistic mode is enabled.
-function HV.MinimalisticMode()
-	return isTrue(ThemePrefs.Get("HV_MinimalisticMode"))
 end
 
 --- Check if instant search is enabled.

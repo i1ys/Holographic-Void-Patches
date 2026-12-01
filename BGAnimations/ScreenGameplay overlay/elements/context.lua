@@ -29,29 +29,6 @@ function gameplay.gameplaySize(name)
 	return (MovableValues and MovableValues[name]) or getDefaultGameplaySize(name) or 1
 end
 
-function gameplay.minimalisticHUDVisible(baseVisible, enabled)
-	if enabled == nil then enabled = HV.MinimalisticMode() end
-	return baseVisible and not enabled
-end
-
-function gameplay.animateGameplayHUDVisibility(self, visible, instant)
-	self:stoptweening()
-	if visible then
-		self:visible(true)
-		if instant then
-			self:diffusealpha(1):zoom(1)
-		else
-			self:diffusealpha(0):zoom(0.96):decelerate(0.18):diffusealpha(1):zoom(1)
-		end
-	else
-		if instant then
-			self:diffusealpha(0):zoom(0.96):visible(false)
-		else
-			self:accelerate(0.14):diffusealpha(0):zoom(0.96):sleep(0):visible(false)
-		end
-	end
-end
-
 function gameplay.getChartLastSecond(song, steps)
 	if steps then
 		local ok, len = pcall(function() return steps:GetLastSecond() end)

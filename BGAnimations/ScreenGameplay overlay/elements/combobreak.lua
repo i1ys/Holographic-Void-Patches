@@ -1,6 +1,4 @@
 local gameplay = ...
-local minimalisticHUDVisible = gameplay.minimalisticHUDVisible
-local animateGameplayHUDVisibility = gameplay.animateGameplayHUDVisibility
 
 local showComboBreakHighlight = HV.ComboBreakHighlight() and not gameplay.isSync
 
@@ -54,10 +52,6 @@ return Def.ActorFrame {
 	Name = "ComboBreakHighlight",
 	InitCommand = function(self)
 		self:xy(SCREEN_CENTER_X, SCREEN_CENTER_Y)
-		self:visible(minimalisticHUDVisible(showComboBreakHighlight))
-	end,
-	HV_MinimalisticModeChangedMessageCommand = function(self, params)
-		animateGameplayHUDVisibility(self, minimalisticHUDVisible(showComboBreakHighlight, params and params.Enabled))
 	end,
 
 	-- 4 gradient lane highlights for standard 4K (64px wide, spaced 64px apart)

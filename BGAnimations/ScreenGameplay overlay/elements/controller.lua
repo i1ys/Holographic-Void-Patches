@@ -21,23 +21,6 @@ local function saveHUDPreferences()
 	if not ok and err then SCREENMAN:SystemMessage(err) end
 end
 
-local function toggleMinimalisticModePreference()
-	local enabled = not HV.MinimalisticMode()
-	if not Config.Player.Set(gameplay.player, "HV_MinimalisticMode", enabled) then return end
-	saveHUDPreferences()
-	local top = SCREENMAN and SCREENMAN:GetTopScreen()
-	if top and top.GetChild then
-		local overlay = top:GetChild("GameplayOverlay")
-		if overlay then
-			overlay:playcommand("ApplyMinimalisticMode", { Enabled = enabled })
-		end
-	end
-	if SCREENMAN then
-		SCREENMAN:SystemMessage("Minimalistic Mode: " .. (enabled and "On" or "Off"))
-	end
-	MESSAGEMAN:Broadcast("HV_MinimalisticModeChanged", { Enabled = enabled })
-end
-
 local function toggleInGameLeaderboardPreference()
 	local mode = HV.ShowInGameLeaderboard()
 	local nextMode = "Off"
@@ -53,9 +36,6 @@ end
 
 return Def.ActorFrame {
 	Name = "GameplayOverlay",
-	ApplyMinimalisticModeCommand = function(self, params)
-		self:playcommand("HV_MinimalisticModeChangedMessage", params)
-	end,
 	BeginCommand = function(self)
 		hideFallbackLifeBar()
 		-- The online-replay marker is set by the online score launcher and must
@@ -124,10 +104,7 @@ return Def.ActorFrame {
 				if event.type == "InputEventType_FirstPress" then
 					local b = event.button
 					local db = event.DeviceInput and event.DeviceInput.button or ""
-					if db == "DeviceButton_tab" and INPUTFILTER and INPUTFILTER:IsControlPressed() then
-						toggleMinimalisticModePreference()
-						return true
-					elseif db == "DeviceButton_tab" then
+					if db == "DeviceButton_tab" and not (INPUTFILTER and INPUTFILTER:IsControlPressed()) then
 						toggleInGameLeaderboardPreference()
 						return true
 					end

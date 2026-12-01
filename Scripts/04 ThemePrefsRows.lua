@@ -208,10 +208,6 @@ function OptionRowGoalTrackerText()
 	return HV.OptionRow("HV_GoalTrackerText", "Goal Tracker Text")
 end
 
-function OptionRowMinimalisticMode()
-	return HV.OptionRow("HV_MinimalisticMode", "Minimalistic Mode")
-end
-
 function OptionRowJudgeCounterMode()
 	return HV.OptionRow("HV_JudgeCounterMode", "Judgment Tally Mode")
 end

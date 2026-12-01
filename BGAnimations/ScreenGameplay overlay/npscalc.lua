@@ -35,15 +35,6 @@ local samples = {}
 local lastSampleTime
 local npsTextActor, graphActor
 
-local function animateNPSVisibility(self, visible)
-	self:stoptweening()
-	if visible then
-		self:visible(true):diffusealpha(0):decelerate(0.18):diffusealpha(1)
-	else
-		self:accelerate(0.14):diffusealpha(0)
-	end
-end
-
 local function resetNPS()
 	noteTable = {}
 	noteSum, peakNPS = 0, 0
@@ -103,13 +94,6 @@ end
 
 local t = Def.ActorFrame {
 	Name = "NPSCalcContainer",
-	InitCommand = function(self)
-		self:visible(not HV.MinimalisticMode())
-		self:diffusealpha(HV.MinimalisticMode() and 0 or 1)
-	end,
-	HV_MinimalisticModeChangedMessageCommand = function(self, params)
-		animateNPSVisibility(self, not (params and params.Enabled))
-	end,
 	OnCommand = function(self)
 		if showText then
 			local text = self:GetChild("NPSTextContainer")
